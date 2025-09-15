@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Floor Plan Viewer</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 1000px;
+            box-sizing: border-box;
+        }
+        h1 {
+            text-align: center;
+            color: #2d3748;
+            margin-top: 0;
+        }
+        /* Styles for the dropdowns */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            margin-bottom: 5px;
+            color: #4a5568;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        select, button {
+            padding: 10px 15px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        button {
+            background-color: #4299e1;
+            color: white;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+        }
+        .floor-selector {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .floor-btn {
+            margin: 0 5px;
+            padding: 10px 20px;
+            background-color: #e2e8f0;
+            color: #4a5568;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+        }
+        .floor-btn.active {
+            background-color: #4299e1;
+            color: white;
+        }
+        .floor-viewer {
+            width: 100%;
+        }
+        .floor-canvas {
+            display: none;
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .floor-canvas.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Floor Plan Viewer</h1>
+
+        <div class="controls">
+            <div class="input-group">
+                <label for="startRoom">Start Room:</label>
+                <select id="startRoom"></select>
+            </div>
+            <div class="input-group">
+                <label for="destinationRoom">Destination Room:</label>
+                <select id="destinationRoom"></select>
+            </div>
+            <button id="showRouteBtn">Show Route</button>
+        </div>
+
+        <div class="floor-selector">
+            <button class="floor-btn active" data-floor="ground">Ground Floor</button>
+            <button class="floor-btn" data-floor="first">First Floor</button>
+            <button class="floor-btn" data-floor="second">Second Floor</button>
+        </div>
+
+        <div class="floor-viewer">
+            <canvas id="groundFloorCanvas" class="floor-canvas active"></canvas>
+            <canvas id="firstFloorCanvas" class="floor-canvas"></canvas>
+            <canvas id="secondFloorCanvas" class="floor-canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const startRoomSelect = document.getElementById('startRoom');
+            const destinationRoomSelect = document.getElementById('destinationRoom');
+            const floorButtons = document.querySelectorAll('.floor-btn');
+            const floorCanvases = {
+                ground: document.getElementById('groundFloorCanvas'),
+                first: document.getElementById('firstFloorCanvas'),
+                second: document.getElementById('secondFloorCanvas'),
+            };
+            const floorContexts = {
+                ground: floorCanvases.ground.getContext('2d'),
+                first: floorCanvases.first.getContext('2d'),
+                second: floorCanvases.second.getContext('2d'),
+            };
+            const floorImageSources = {
+                ground: 'ground.jpeg',
+                first: 'first.png',
+                second: 'second.png'
+            };
+
+            // This is the full list of rooms from your detailed code
+            const buildingGraph = {
+                nodes: {
+                    'Reception': { label: 'Reception' }, 'WaitingArea': { label: 'Waiting Area' },
+                    'G101': { label: 'Room G101' }, 'G102': { label: 'Room G102' },
+                    'StaffRoom': { label: 'Staff Room' }, 'G_MWash': { label: 'Male Washroom (G)' },
+                    'G_FWash': { label: 'Female Washroom (G)' }, 'F201': { label: 'Room F201' },
+                    'F202': { label: 'Room F202' }, 'F203': { label: 'Room F203' },
+                    'F204': { label: 'Room F204' }, 'ComputerLab': { label: 'Computer Lab' },
+                    'F_MWash': { label: 'Male Washroom (F)' }, 'F_FWash': { label: 'Female Washroom (F)' },
+                    'FCabin': { label: 'Cabin (F)' }, 'Library': { label: 'Library' },
+                    'ReadingRoom': { label: 'Reading Room' }, 'SeminarHall': { label: 'Seminar Hall' },
+                    'S301': { label: 'Room S301' }, 'S302': { label: 'Room S302' },
+                    'S_MWash': { label: 'Male Washroom (S)' }, 'S_FWash': { label: 'Female Washroom (S)' }
+                },
+                rooms: [
+                    'Reception', 'WaitingArea', 'G101', 'G102', 'StaffRoom', 'G_MWash', 'G_FWash',
+                    'F201', 'F202', 'F203', 'F204', 'ComputerLab', 'F_MWash', 'F_FWash', 'FCabin',
+                    'Library', 'ReadingRoom', 'SeminarHall', 'S301', 'S302', 'S_MWash', 'S_FWash'
+                ]
+            };
+
+            const imageCache = {};
+
+            // Function to fill the dropdowns with rooms
+            function populateRoomDropdowns() {
+                const allRooms = buildingGraph.rooms.map(id => ({ id, label: buildingGraph.nodes[id].label }));
+                allRooms.sort((a, b) => a.label.localeCompare(b.label));
+
+                allRooms.forEach(room => {
+                    const option1 = new Option(room.label, room.id);
+                    const option2 = new Option(room.label, room.id);
+                    startRoomSelect.appendChild(option1);
+                    destinationRoomSelect.appendChild(option2);
+                });
+            }
+
+            // Loads your image file
+            async function getFloorImage(floor) {
+                if (imageCache[floor]) return imageCache[floor];
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        floorCanvases[floor].width = img.width;
+                        floorCanvases[floor].height = img.height;
+                        imageCache[floor] = img;
+                        resolve(img);
+                    };
+                    img.onerror = (e) => reject(e);
+                    img.src = floorImageSources[floor]; 
+                });
+            }
+
+            // Draws the loaded image onto the canvas
+            async function drawFloor(floor) {
+                const canvas = floorCanvases[floor];
+                const ctx = floorContexts[floor];
+                try {
+                    const img = await getFloorImage(floor);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                } catch (error) {
+                    console.error(`Error loading image for ${floor}:`, error);
+                }
+            }
+
+            // Switches the view when a button is clicked
+            function updateFloorDisplay(targetFloor) {
+                floorButtons.forEach(button => {
+                    button.classList.toggle('active', button.dataset.floor === targetFloor);
+                });
+                Object.keys(floorCanvases).forEach(floor => {
+                    floorCanvases[floor].classList.toggle('active', floor === targetFloor);
+                });
+            }
+
+            // Event listeners for floor buttons
+            floorButtons.forEach(button => {
+                button.addEventListener('click', (event) => {
+                    updateFloorDisplay(event.target.dataset.floor);
+                });
+            });
+
+            // --- INITIAL SETUP ---
+            // Fill the dropdowns with room names
+            populateRoomDropdowns();
+            // Load and draw all floor maps
+            Object.keys(floorImageSources).forEach(floor => {
+                drawFloor(floor);
+            });
+        });
+    </script>
+</body>
+</html>
